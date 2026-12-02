@@ -12,23 +12,22 @@ dotenv.config({
 });
 
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
-const FIREBASE_ADMIN_SDK = process.env.FIREBASE_ADMIN_SDK;
-
-if (!GEMINI_API_KEY) {
-    throw new Error('GEMINI_API_KEY missing in .env.local');
-}
-
-if (!FIREBASE_ADMIN_SDK) {
-    throw new Error('FIREBASE_ADMIN_SDK missing in .env.local');
-}
 
 // ==========================================
-// 2. FIREBASE ADMIN
+// 2. FIREBASE ADMIN INITIALIZATION
 // ==========================================
 
-if (!admin.apps.length) {
-    try {
-        const serviceAccount = JSON.parse(FIREBASE_ADMIN_SDK);
+const initializeFirebaseAdmin = () => {
+    const firebaseAdminSdk = process.env.FIREBASE_ADMIN_SDK;
+
+    if (!firebaseAdminSdk) {
+        throw new Error(
+            'Missing Vercel environment variable: FIREBASE_ADMIN_SDK'
+        );
+    }
+
+    if (!admin.apps.length) {
+        const serviceAccount = JSON.parse(firebaseAdminSdk);
 
         serviceAccount.private_key =
             serviceAccount.private_key?.replace(/\\n/g, '\n');
@@ -38,23 +37,24 @@ if (!admin.apps.length) {
         });
 
         console.log('Firebase Admin initialized successfully');
-
-    } catch (error) {
-        console.error('Firebase initialization failed:', error);
-        throw error;
     }
-}
 
-const db = admin.firestore();
+    return admin.firestore();
+};
 
 // ==========================================
 // 3. GEMINI CONFIGURATION
 // ==========================================
 
-// Lightweight model for everyday chatbot responses
-const GEMINI_MODEL = 'gemini-3.5-flash-lite';
+const GEMINI_MODEL = 'gemini-3.8-flash';
 
 const callGemini = async (payload) => {
+
+    if (!GEMINI_API_KEY) {
+        throw new Error(
+            'Missing Vercel environment variable: GEMINI_API_KEY'
+        );
+    }
 
     const apiUrl =
         `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(GEMINI_API_KEY)}`;
@@ -179,6 +179,16 @@ export default async function handler(req, res) {
     }
 
     try {
+
+        // Validate Gemini API key
+        if (!GEMINI_API_KEY) {
+            throw new Error(
+                'Missing Vercel environment variable: GEMINI_API_KEY'
+            );
+        }
+
+        // Initialize Firebase when a request arrives
+        const db = initializeFirebaseAdmin();
 
         // ======================================
         // 7. AUTHENTICATION
@@ -356,7 +366,6 @@ calculate or explain the corresponding local time.
 
             // ==================================
             // WEB SEARCH
-            // No Gemini API call
             // ==================================
 
             case 'web_search': {
