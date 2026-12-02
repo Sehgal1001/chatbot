@@ -1043,9 +1043,25 @@ async function renameChatWithAI(chatId, chatHistory) {
     }
 }
 
+
 // ==========================================
 // 24. SEND MESSAGE
 // ==========================================
+
+async function readApiJson(response) {
+    const rawBody = await response.text();
+
+    try {
+        return rawBody ? JSON.parse(rawBody) : {};
+    } catch {
+        const preview = rawBody.replace(/\s+/g, ' ').trim().slice(0, 300);
+
+        throw new Error(
+            `Server returned a non-JSON response (HTTP ${response.status}). ` +
+            (preview || 'The API returned an empty response.')
+        );
+    }
+}
 
 async function handleSendMessage() {
     if (isGenerating || !currentUser) return;
@@ -1091,10 +1107,13 @@ async function handleSendMessage() {
             signal: abortController.signal
         });
 
-        const result = await response.json();
+        const result = await readApiJson(response);
 
         if (!response.ok) {
-            throw new Error(result.error || 'Chat API request failed.');
+            throw new Error(
+                result.error ||
+                `Chat API request failed (HTTP ${response.status}).`
+            );
         }
 
         if (isNewChat && result.chatId) {
@@ -1156,6 +1175,7 @@ async function handleSendMessage() {
         abortController = null;
     }
 }
+
 
 // ==========================================
 // 25. STOP GENERATION
